@@ -63,6 +63,27 @@ input, select { font: inherit; color: var(--ink); background: var(--bg); border:
 input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
 button { font: inherit; font-weight: 600; background: var(--lapis); color: var(--surface); border: 0; border-radius: 6px; padding: 9px 14px; cursor: pointer; }
 .coords[hidden] { display: none !important; }
+.savebar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.svbtn { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--lapis); background: var(--lapis); color: var(--surface); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.svbtn.ghost { background: transparent; color: var(--lapis); }
+.svbtn.sm { font-size: 12.5px; padding: 5px 10px; }
+.svbtn #svCount { font-family: var(--f-mono); font-size: 12px; background: var(--lapis-soft); border-radius: 999px; padding: 0 7px; }
+.svmsg { font-size: 13px; color: var(--muted); }
+.svpanel { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 12px; display: grid; gap: 10px; }
+.svtop { display: flex; gap: 8px; } .svtop input { flex: 1; }
+.svlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 420px; overflow: auto; }
+.svlist li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; }
+.svlist li.cur { border-color: var(--brass); box-shadow: inset 3px 0 0 var(--brass); }
+.svrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.svrow .who { flex: 1; min-width: 160px; cursor: pointer; }
+.svrow .who b { font-size: 15px; } .svrow .who small { display: block; color: var(--muted); font-family: var(--f-mono); font-size: 12px; }
+.svrow .mm { font-size: 12.5px; color: var(--muted); }
+.svlist textarea { font: inherit; font-size: 13.5px; width: 100%; min-height: 64px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: var(--bg); color: var(--ink); box-sizing: border-box; }
+.svx { font: inherit; font-size: 12.5px; background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+.svx.del:hover { color: var(--bad); border-color: var(--bad); }
+.svfoot { display: grid; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.svact { display: flex; gap: 8px; flex-wrap: wrap; } .svhint { font-size: 11.5px; }
+.svempty { color: var(--muted); font-size: 13.5px; padding: 8px 2px; }
 .meta { font-family: var(--f-mono); font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; }
 .meta b { color: var(--ink); font-weight: 500; }
 .example { background: var(--brass-soft); color: var(--brass); font-size: 12.5px; padding: 3px 8px; border-radius: 4px; font-weight: 600; }
@@ -294,6 +315,20 @@ details.cur summary b::after { content: "현재"; margin-left: 8px; font-size: 1
       <button type="submit">차트 계산</button>
     </form>
     <div id="msg" class="err" role="alert"></div>
+    <div class="savebar">
+      <button type="button" id="svSave" class="svbtn">☆ 이 사람 저장</button>
+      <button type="button" id="svOpen" class="svbtn ghost" aria-expanded="false">저장 목록 <span id="svCount">0</span></button>
+      <span id="svMsg" class="svmsg" aria-live="polite"></span>
+    </div>
+    <div id="svPanel" class="svpanel" hidden>
+      <div class="svtop"><input id="svQ" type="search" placeholder="이름·메모로 찾기"><select id="svSort"><option value="recent">최근 순</option><option value="name">이름 순</option></select></div>
+      <ul id="svList" class="svlist"></ul>
+      <div class="svfoot">
+        <span>저장 목록은 <b>이 기기 브라우저에만</b> 보관돼요. 기기를 바꾸거나 기록을 지우기 전에 백업해 두세요.</span>
+        <span class="svact"><button type="button" id="svExport" class="svbtn ghost sm">백업 파일 받기</button><label class="svbtn ghost sm">불러오기<input type="file" id="svImport" accept=".json,application/json" hidden></label></span>
+        <span class="svhint">불러오기는 가온 세빛 백업 파일과 StarApp의 contacts.json 둘 다 돼요.</span>
+      </div>
+    </div>
     <div class="meta" id="meta"></div>
   </section>
 
@@ -1314,4 +1349,95 @@ else $('msg').textContent = '천문 계산 라이브러리를 불러오지 못�
 
 <footer class="gaon-foot">© 가온 · <a href="https://www.instagram.com/tantan.life/" target="_blank" rel="noopener">Instagram @tantan.life</a> · <a href="https://the-path-of-life.tistory.com/" target="_blank" rel="noopener">Blog</a><br>입력한 정보는 이 기기 안에만 저장되고 서버로 보내지지 않아요.</footer>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}</script>
+
+<script>
+/* ===== 저장 목록 (이 기기 브라우저에만 보관) ===== */
+(function () {
+  const KEY = 'gaon-sebit-people';
+  const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  const store = list => { try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch (e) { return false; } };
+  let people = load(), curId = null;
+  const esc2 = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const formData = () => ({ name: $('nm').value.trim() || '이름 없음', gender: $('gender').value, date: $('dt').value, time: $('unk').checked ? '' : $('tm').value,
+    unk: $('unk').checked, city: sel.value, lat: $('lat').value, lon: $('lon').value });
+  const same = (a, b) => a.name === b.name && a.date === b.date && (a.time || '') === (b.time || '');
+  function flash(t) { $('svMsg').textContent = t; clearTimeout(flash.t); flash.t = setTimeout(() => { $('svMsg').textContent = ''; }, 2600); }
+  function count() { $('svCount').textContent = people.length; }
+  function fill(p) {
+    $('nm').value = p.name; $('gender').value = p.gender || 'F'; $('dt').value = p.date;
+    $('unk').checked = !!p.unk; $('tm').disabled = !!p.unk; $('tm').required = !p.unk; if (p.time) $('tm').value = p.time;
+    if (p.city != null && sel.querySelector(`option[value="${p.city}"]`)) { sel.value = p.city; sel.dispatchEvent(new Event('change')); }
+    if (p.lat) $('lat').value = p.lat; if (p.lon) $('lon').value = p.lon;
+  }
+  function draw() {
+    count();
+    const q = $('svQ').value.trim().toLowerCase();
+    let list = people.filter(p => !q || (p.name + ' ' + (p.memo || '')).toLowerCase().includes(q));
+    list = $('svSort').value === 'name' ? list.sort((a, b) => a.name.localeCompare(b.name, 'ko')) : list.sort((a, b) => (b.used || b.saved) - (a.used || a.saved));
+    $('svList').innerHTML = list.length ? list.map(p => `<li data-id="${p.id}" class="${p.id === curId ? 'cur' : ''}">
+      <div class="svrow"><div class="who" role="button" tabindex="0" title="이 사람 차트 열기"><b>${esc2(p.name)}</b> <span class="mm">${p.gender === 'M' ? '남' : '여'}</span>
+        <small>${esc2(p.date)} ${p.unk ? '시간 모름' : esc2(p.time)}${p.city != null && CITIES[p.city] ? ' · ' + CITIES[p.city][0] : ''}</small></div>
+        <button type="button" class="svx open">열기</button><button type="button" class="svx memo" aria-expanded="false">메모${p.memo ? ' ●' : ''}</button><button type="button" class="svx del">삭제</button></div>
+      ${p.memo ? `<div class="mm">${esc2(p.memo.split('\n')[0]).slice(0, 80)}</div>` : ''}
+      <textarea class="memo-t" hidden placeholder="상담 메모 (이 기기에만 저장돼요)">${esc2(p.memo || '')}</textarea></li>`).join('')
+      : `<li class="svempty" style="border:0">${people.length ? '찾는 사람이 없어요.' : '아직 저장한 사람이 없어요. 차트를 계산한 뒤 ☆ 이 사람 저장을 눌러 주세요.'}</li>`;
+  }
+  function openP(id) { const p = people.find(x => x.id === id); if (!p) return; fill(p); curId = id; p.used = Date.now(); store(people); render(); draw(); $('meta').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  $('svSave').addEventListener('click', () => {
+    if (!$('dt').value) { flash('생년월일을 먼저 입력해 주세요.'); return; }
+    const d = formData(); const old = people.find(p => same(p, d));
+    if (old) { Object.assign(old, d, { saved: Date.now() }); curId = old.id; flash(`'${d.name}' 정보를 업데이트했어요.`); }
+    else { const p = { id: uid(), ...d, memo: '', saved: Date.now() }; people.push(p); curId = p.id; flash(`'${d.name}'을(를) 저장했어요.`); }
+    store(people) ? draw() : flash('저장 공간이 부족하거나 이 브라우저에서 저장이 막혀 있어요.');
+  });
+  $('svOpen').addEventListener('click', () => { const pn = $('svPanel'); pn.hidden = !pn.hidden; $('svOpen').setAttribute('aria-expanded', !pn.hidden); if (!pn.hidden) { draw(); } });
+  $('svQ').addEventListener('input', draw); $('svSort').addEventListener('change', draw);
+  $('svList').addEventListener('click', e => {
+    const li = e.target.closest('li[data-id]'); if (!li) return; const id = li.dataset.id, p = people.find(x => x.id === id);
+    if (e.target.closest('.who') || e.target.closest('.open')) openP(id);
+    else if (e.target.closest('.memo')) { const t = li.querySelector('.memo-t'); t.hidden = !t.hidden; e.target.setAttribute('aria-expanded', !t.hidden); if (!t.hidden) t.focus(); }
+    else if (e.target.closest('.del')) { if (confirm(`'${p.name}'을(를) 목록에서 지울까요? 메모도 함께 지워지고 되돌릴 수 없어요.`)) { people = people.filter(x => x.id !== id); store(people); if (curId === id) curId = null; draw(); } }
+  });
+  $('svList').addEventListener('keydown', e => { const w = e.target.closest('.who'); if (w && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openP(w.closest('li').dataset.id); } });
+  $('svList').addEventListener('input', e => { if (!e.target.classList.contains('memo-t')) return; const p = people.find(x => x.id === e.target.closest('li').dataset.id); p.memo = e.target.value; store(people); });
+  $('svList').addEventListener('focusout', e => { if (e.target.classList.contains('memo-t')) setTimeout(draw, 150); });
+  // 백업 내보내기
+  $('svExport').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify({ app: 'gaon-sebit', version: 1, exported: new Date().toISOString(), people }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `가온세빛_저장목록_${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  // 음력 → 양력 (toLunar를 거꾸로 찾아서)
+  function lunarToSolar(y, m, d, leap) {
+    const start = Date.UTC(y, m - 1, d);
+    for (let k = 0; k < 75; k++) { const t = new Date(start + k * 864e5); const l = E.toLunar(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+      if (l && l.year === y && l.month === m && l.day === d && !!l.leap === !!leap) return t.toISOString().slice(0, 10); }
+    return null;
+  }
+  const pad = n => String(n).padStart(2, '0');
+  // 불러오기: 가온 백업 / StarApp contacts.json
+  $('svImport').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    let data; try { data = JSON.parse(await f.text()); } catch (er) { flash('파일을 읽지 못했어요. JSON 파일인지 확인해 주세요.'); return; }
+    let incoming = [], note = '';
+    if (data && data.app === 'gaon-sebit' && Array.isArray(data.people)) incoming = data.people.map(p => ({ ...p }));
+    else if (Array.isArray(data) && data.length && 'birth_year' in data[0]) {
+      let lunarFail = 0;
+      data.forEach(c => {
+        const name = Array.isArray(c.name) ? String.fromCharCode(...c.name) : String(c.name || '이름 없음');
+        let date = `${c.birth_year}-${pad(c.birth_month)}-${pad(c.birth_day)}`;
+        if (c.calendar === 1) { const s = lunarToSolar(c.birth_year, c.birth_month, c.birth_day, false); if (!s) { lunarFail++; return; } date = s; }
+        incoming.push({ name, gender: c.gender === 1 ? 'F' : 'M', date, time: `${pad(c.birth_time_hour)}:${pad(c.birth_time_minute)}`, unk: false, city: '0', lat: '', lon: '',
+          memo: c.calendar === 1 ? `StarApp에서 음력 ${c.birth_year}.${c.birth_month}.${c.birth_day}로 입력된 분 (평달로 보고 양력으로 바꿈)` : '' });
+      });
+      note = ' (StarApp 연락처' + (lunarFail ? `, 음력 변환 실패 ${lunarFail}명 제외` : '') + ')';
+    } else { flash('가온 세빛 백업이나 StarApp contacts.json 형식이 아니에요.'); return; }
+    let add = 0, skip = 0;
+    incoming.forEach(p => { if (!p.date) return; if (people.some(q => same(q, p))) { skip++; return; } people.push({ ...p, id: uid(), saved: Date.now() }); add++; });
+    store(people); $('svPanel').hidden = false; $('svOpen').setAttribute('aria-expanded', 'true'); draw();
+    flash(`${add}명을 불러왔어요${skip ? `, 이미 있는 ${skip}명은 건너뛰었어요` : ''}${note}.`);
+  });
+  count();
+})();
+</script>
 </body></html>
