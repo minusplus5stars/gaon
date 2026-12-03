@@ -450,8 +450,8 @@ details.cur summary b::after { content: "현재"; margin-left: 8px; font-size: 1
     </div>
   </section>
 
-  <section class="gaon-ai-soon"><b>가온의 AI 리딩 · 준비 중</b>차트를 바탕으로 대화하며 풀이를 받는 기능은 곧 열려요. 지금은 위의 차트와 표를 먼저 살펴보세요.</section>
-<section hidden style="display:none">
+  <section class="gaon-ai-soon" id="aiSoon"><b>가온의 AI 리딩 · 준비 중</b>차트를 바탕으로 대화하며 풀이를 받는 기능은 곧 열려요. 지금은 위의 차트와 표를 먼저 살펴보세요.</section>
+<section id="aiSec" hidden style="display:none">
     <h2>가온의 AI 리딩</h2>
     <div class="chat">
       <div class="scope" role="group" aria-label="리딩에 쓸 체계">
@@ -1239,8 +1239,16 @@ function ziweiText(zw, lunar) {
   const sfz = b => { const q = [b, (b + 4) % 12, (b + 8) % 12, (b + 6) % 12].map(x => zw.palaces[x].name); return `${q[0]} 기준 삼방 ${q[1]}·${q[2]}, 대궁 ${q[3]}`; };
   const dx = zw.palaces.find(p => age >= p.daxian[0] && age <= p.daxian[1]);
   L.push('삼방사정: ' + sfz(zw.ming) + (dx && dx.branch !== zw.ming ? ' / 현재 대한 ' + sfz(dx.branch) : ''));
-  L.push(`현재 허세 ${age}세, 대한궁: ${dx ? dx.name + ' ' + E.GAN[dx.stem] + E.ZHI[dx.branch] : '범위 밖'}, ${ly}년 유년궁: ${zw.palaces[E.mod(ly - 4, 12)].name}`);
-  L.push('(밝기는 [묘/왕/득/리/평/불/함]. 대한·유년 사화와 박사·태세 12신은 계산하지 않았음)');
+  const where = st => { const q = zw.palaces.find(x => x.stars.some(t => t.name === st)); return q ? q.name : '-'; };
+  const hua = stem => E.SIHUA[stem].map((st, k) => `${E.STAR_KO[st]} ${E.HUA[k]}(${where(st)})`).join(', ');
+  const relName = (base, pre) => zw.palaces.map(q => `${q.name}=${pre}${E.PALACE[E.mod(base - q.branch, 12)].replace('궁', '')}`).join(', ');
+  L.push(`현재 허세 ${age}세, 대한궁: ${dx ? dx.name + ' ' + E.GAN[dx.stem] + E.ZHI[dx.branch] + ` (${dx.daxian[0]}–${dx.daxian[1]})` : '범위 밖'}`);
+  if (dx) L.push(`현재 대한사화(${E.GAN[dx.stem]}): ${hua(dx.stem)}`, `현재 대한 기준 궁 이름: ${relName(dx.branch, '대')}`);
+  const yb = E.mod(ly - 4, 12), ys = E.mod(ly - 4, 10);
+  L.push(`${ly}년(${E.GAN[ys]}${E.ZHI[yb]}) 유년명궁: ${zw.palaces[yb].name}`, `${ly}년 유년사화(${E.GAN[ys]}): ${hua(ys)}`, `${ly}년 유년 기준 궁 이름: ${relName(yb, '유')}`);
+  if (typeof dxView !== 'undefined' && dxView !== null && (!dx || dxView !== dx.branch)) { const v = zw.palaces[dxView]; L.push(`[화면에서 보고 있는 대한] ${v.name} ${E.GAN[v.stem]}${E.ZHI[v.branch]} (${v.daxian[0]}–${v.daxian[1]}), 대한사화: ${hua(v.stem)}`); }
+  if (typeof lnView !== 'undefined' && lnView !== null && lnView !== ly) { const b = E.mod(lnView - 4, 12), st = E.mod(lnView - 4, 10); L.push(`[화면에서 보고 있는 유년] ${lnView}년(${E.GAN[st]}${E.ZHI[b]}, 허세 ${lnView - lunar.year + 1}세) 유년명궁 ${zw.palaces[b].name}, 유년사화: ${hua(st)}`); }
+  L.push('(밝기는 StarApp 6단계 [묘/왕/득/평/한/함]. 유년명궁은 태세궁(그 해 지지 궁) 기준. 박사·태세 12신은 계산하지 않았음)');
   return L.join('\n');
 }
 
@@ -1286,7 +1294,7 @@ const DEFAULT_RULES = `너는 '가온'이라는 이름으로 상담하는 리더
 [자미두수]
 - 명궁·신궁의 주성과 삼방사정(명궁·재백궁·관록궁·천이궁)을 함께 본다. 생년사화가 들어간 궁을 중요하게 본다.
 - 주성 밝기(묘·왕은 힘이 잘 드러남, 득·평은 보통, 한·함은 힘이 약하거나 굴곡)를 반영하고, 육길성·육살성을 먼저 보고 잡성은 보조로만 쓴다.
-- 시기는 현재 대한궁과 유년궁의 주성으로 설명한다. 대한사화·유년사화는 데이터에 없으니 언급할 때 그렇다고 말한다.
+- 시기는 대한궁·유년명궁의 주성과 대한사화·유년사화가 떨어진 궁으로 설명한다. 생년·대한·유년 사화가 같은 궁이나 같은 별에 겹치면 중요하게 본다. 상담자가 화면에서 다른 대한·유년을 보고 있으면 그 시기를 우선해 답한다.
 
 [답하는 방식]
 - 근거가 되는 배치를 한두 개씩 짚되, 전문 용어는 쉬운 말로 풀어 준다.
@@ -1370,7 +1378,7 @@ function contextText() {
   if ($('useV').checked) { parts.push(texts.V); used.push('베딕'); }
   else parts.push(texts.V.split('\n')[0]);
   if ($('useS').checked) { parts.push(texts.S); used.push('사주'); }
-  if ($('useZ').checked && texts.Z) { parts.push(texts.Z); used.push('자미두수'); }
+  if ($('useZ').checked && texts.Z) { let z = texts.Z; try { if (S && S.zw && S.lunar) z = ziweiText(S.zw, S.lunar); } catch (e) {} parts.push(z); used.push('자미두수'); }
   parts.push(`오늘 날짜: ${ymd(new Date())}`, `[이번 질문에 쓸 체계] ${used.join(', ') || '없음'} — 이 체계로만 답한다.`);
   return parts.join('\n\n');
 }
@@ -1415,6 +1423,7 @@ $('copyAll').addEventListener('click', () => {
     navigator.clipboard.writeText(text).then(() => { st.textContent = `복사했어요 · 질문 ${turns.filter(t => t.role === 'user').length}개`; st.classList.add('ok'); }, fallback);
   } catch (e) { fallback(); }
 });
+try { const pr = window.claude?.use?.('sample'); pr && pr.then(f => { if (!f) return; sampleFn = f; const a = $('aiSec'); a.hidden = false; a.style.display = ''; $('aiSoon').hidden = true; $('aiSoon').style.display = 'none'; }).catch(() => {}); } catch (e) {}
 $('cf').addEventListener('submit', e => { e.preventDefault(); ask($('q').value); });
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask($('q').value); } });
 $('stop').addEventListener('click', () => ctl?.abort());
