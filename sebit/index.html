@@ -131,6 +131,15 @@ th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--lin
 th { font-size: 11.5px; letter-spacing: .05em; color: var(--muted); font-weight: 600; text-transform: uppercase; }
 tr:last-child td { border-bottom: 0; }
 td.mono { font-family: var(--f-mono); font-size: 12.5px; }
+.dg { font-size: 9.5px; font-weight: 700; margin-left: 2px; vertical-align: super; line-height: 0; font-family: var(--f-body, inherit); }
+.pl.dg-ex, td .dg-ex { font-weight: 800; } .pl.dg-ex .dg, .dg.dg-ex { color: var(--wood); }
+.pl.dg-mt, .pl.dg-own { font-weight: 700; } .pl.dg-mt .dg, .pl.dg-own .dg, .dg.dg-mt, .dg.dg-own { color: var(--wood); }
+.pl.dg-fr .dg, .dg.dg-fr { color: var(--lapis); }
+.pl.dg-ne { font-weight: 500; } .pl.dg-ne .dg, .dg.dg-ne { color: var(--muted); }
+.pl.dg-en { font-weight: 500; opacity: .62; } .pl.dg-en .dg, .dg.dg-en { color: var(--bad); }
+.pl.dg-db { font-weight: 400; opacity: .45; } .pl.dg-db .dg, .dg.dg-db { color: var(--bad); }
+.dgleg { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.dgleg b { font-weight: 700; } .dgleg .dg { vertical-align: baseline; font-size: 11px; margin: 0 2px 0 0; }
 .R { font-family: var(--f-mono); font-size: 10.5px; color: var(--brass); font-weight: 600; margin-left: 4px; }
 .sys { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12.5px; margin-top: 10px; color: var(--muted); }
 .sys span { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
@@ -394,6 +403,7 @@ details.cur summary b::after { content: "현재"; margin-left: 8px; font-size: 1
       <div class="grid2">
         <div>
           <div class="si" id="si" aria-label="남인도식 라시 차트"></div>
+          <div class="dgleg"><span><span class="dg dg-ex">고</span><b>고양</b></span><span><span class="dg dg-mt">물</span>물라트리코나</span><span><span class="dg dg-own">본</span>자기 별자리</span><span><span class="dg dg-fr">친</span>친구</span><span><span class="dg dg-ne">중</span>중립</span><span><span class="dg dg-en">적</span>적</span><span><span class="dg dg-db">쇠</span>쇠락</span><span>· 강할수록 진하게, 약할수록 흐리게</span></div>
           <div class="sys xp"><span>라시: 트로피컬</span><span>낙샤트라: 드루바 적도</span><span>하우스: 홀사인</span><span>노드: 트루</span><span>칸 오른쪽 위 숫자: 하우스</span><span>다샤: Saura년</span></div>
         </div>
         <div class="tablebox"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
@@ -863,6 +873,24 @@ const CITIES = [
 const ABBR = { Asc: '라그나', Sun: '태양', Moon: '달', Mars: '화성', Mercury: '수성', Jupiter: '목성', Venus: '금성', Saturn: '토성', Rahu: '라후', Ketu: '케투' };
 const LORD_KO = { Ketu: '케투', Venus: '금성', Sun: '태양', Moon: '달', Mars: '화성', Rahu: '라후', Jupiter: '목성', Saturn: '토성', Mercury: '수성' };
 const ORDER = ['Asc', 'Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn', 'Rahu', 'Ketu'];
+// 품위(디그니티): 고양·물라트리코나·자기 별자리·자연적 친구/중립/적·쇠락
+const DG_LORD = ['Mars','Venus','Mercury','Moon','Sun','Mercury','Venus','Mars','Jupiter','Saturn','Saturn','Jupiter'];
+const DG_EX = { Sun: 0, Moon: 1, Mars: 9, Mercury: 5, Jupiter: 3, Venus: 11, Saturn: 6 };
+const DG_MT = { Sun: [4, 0, 20], Moon: [1, 3, 30], Mars: [0, 0, 12], Mercury: [5, 15, 20], Jupiter: [8, 0, 10], Venus: [6, 0, 15], Saturn: [10, 0, 20] };
+const DG_FR = { Sun: ['Moon','Mars','Jupiter'], Moon: ['Sun','Mercury'], Mars: ['Sun','Moon','Jupiter'], Mercury: ['Sun','Venus'], Jupiter: ['Sun','Moon','Mars'], Venus: ['Mercury','Saturn'], Saturn: ['Mercury','Venus'] };
+const DG_EN = { Sun: ['Venus','Saturn'], Moon: [], Mars: ['Mercury'], Mercury: ['Moon'], Jupiter: ['Mercury','Venus'], Venus: ['Sun','Moon'], Saturn: ['Sun','Moon','Mars'] };
+const DG_INFO = { ex: ['고', '고양'], mt: ['물', '물라트리코나'], own: ['본', '자기 별자리'], fr: ['친', '친구 별자리'], ne: ['중', '중립 별자리'], en: ['적', '적 별자리'], db: ['쇠', '쇠락'] };
+// d9: 나밤샤처럼 도수가 의미 없는 분할 차트면 true (물라트리코나 도수 구간을 쓰지 않음)
+function dignity(p, sign, deg, d9) {
+  if (!(p in DG_EX)) return null;
+  if (DG_EX[p] === sign && !(p === 'Moon' && !d9 && deg >= 3) && !(p === 'Mercury' && !d9 && deg >= 15)) return 'ex';
+  if ((DG_EX[p] + 6) % 12 === sign) return 'db';
+  const mt = DG_MT[p]; if (!d9 && mt[0] === sign && deg >= mt[1] && deg < mt[2]) return 'mt';
+  const L = DG_LORD[sign];
+  if (L === p) return 'own';
+  return DG_FR[p].includes(L) ? 'fr' : DG_EN[p].includes(L) ? 'en' : 'ne';
+}
+const dgTag = (k, full) => k ? `<span class="dg dg-${k}" title="${DG_INFO[k][1]}">${full ? DG_INFO[k][1] : DG_INFO[k][0]}</span>` : '';
 const SIGN_SHORT = ['양', '황소', '쌍둥이', '게', '사자', '처녀', '천칭', '전갈', '사수', '염소', '물병', '물고기'];
 const SIGN_GLYPH = ['♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓'].map(g => g + '︎');
 const SI_POS = { 11: [0, 0], 0: [0, 1], 1: [0, 2], 2: [0, 3], 10: [1, 0], 3: [1, 3], 9: [2, 0], 4: [2, 3], 8: [3, 0], 7: [3, 1], 6: [3, 2], 5: [3, 3] };
@@ -932,8 +960,9 @@ function drawSI(box, signOf, degOf, lagnaSign, centerHTML, ch) {
     el.className = 'cell' + (s === lagnaSign ? ' lagna' : '');
     el.style.gridRow = r + 1; el.style.gridColumn = col + 1;
     const hn = ((s - lagnaSign + 12) % 12) + 1;
-    el.innerHTML = `<span class="hn" title="${hn}하우스" aria-label="${hn}하우스">${hn}</span><span class="sn" title="${SIGN_SHORT[s]}자리" aria-label="${SIGN_SHORT[s]}자리">${SIGN_GLYPH[s]}</span>` + (bySign[s] || []).map(p =>
-      `<span class="pl">${ABBR[p]}${ch.rows[p].retro ? '<span class="R">R</span>' : ''} <small>${Math.floor(degOf(p))}°</small></span>`).join('');
+    el.innerHTML = `<span class="hn" title="${hn}하우스" aria-label="${hn}하우스">${hn}</span><span class="sn" title="${SIGN_SHORT[s]}자리" aria-label="${SIGN_SHORT[s]}자리">${SIGN_GLYPH[s]}</span>` + (bySign[s] || []).map(p => {
+      const k = dignity(p, s, degOf(p), box.id === 'd9');
+      return `<span class="pl${k ? ' dg-' + k : ''}"${k ? ` title="${ABBR[p]} ${DG_INFO[k][1]}"` : ''}>${ABBR[p]}${dgTag(k)}${ch.rows[p].retro ? '<span class="R">R</span>' : ''} <small>${Math.floor(degOf(p))}°</small></span>`; }).join('');
     box.appendChild(el);
   }
   const ctr = document.createElement('div'); ctr.className = 'center'; ctr.innerHTML = centerHTML; box.appendChild(ctr);
@@ -1003,14 +1032,16 @@ function renderVedic(ch, name) {
   $('d9info').innerHTML = S0
     ? `<p>나밤샤는 출생 차트의 각 자리를 아홉으로 나눠 본 차트예요. 배우자와 결혼 생활, 그리고 나이 들수록 드러나는 내면의 힘을 볼 때 함께 봐요.</p>` +
       (vargo.length ? `<p><b>두 차트에서 같은 별자리에 있는 행성:</b> ${vargo.map(p => PL_SIMPLE[p]).join(', ')}. 이런 행성은 힘이 안정적이고 그 성질이 뚜렷하게 드러나요.</p>` : '')
-    : `<table><thead><tr><th>행성</th><th>D9 라시</th><th>도수</th><th>D9 하우스</th></tr></thead><tbody>` +
-      ORDER.map(p => { const r = ch.rows[p]; return `<tr><td>${V.PL_KO[p]}${r.sign === r.d9sign ? '<span class="R">VG</span>' : ''}</td><td>${V.RASI_KO[r.d9sign]}</td><td class="mono">${dms(r.d9deg)}</td><td class="mono">${((r.d9sign - d9Lagna + 12) % 12) + 1}</td></tr>`; }).join('') +
+    : `<table><thead><tr><th>행성</th><th>D9 라시</th><th>도수</th><th>D9 품위</th><th>D9 하우스</th></tr></thead><tbody>` +
+      ORDER.map(p => { const r = ch.rows[p]; return `<tr><td>${V.PL_KO[p]}${r.sign === r.d9sign ? '<span class="R">VG</span>' : ''}</td><td>${V.RASI_KO[r.d9sign]}</td><td class="mono">${dms(r.d9deg)}</td><td>${(k => k ? `<span class="dg dg-${k}" style="vertical-align:baseline;font-size:12px;margin:0">${DG_INFO[k][1]}</span>` : '<span class="area">–</span>')(dignity(p, r.d9sign, 0, true))}</td><td class="mono">${((r.d9sign - d9Lagna + 12) % 12) + 1}</td></tr>`; }).join('') +
       `</tbody></table><p class="area" style="padding:8px 10px 10px;margin:0">VG = 바르곳타마(D1과 D9의 라시가 같음)</p>`;
-  $('th').innerHTML = S0 ? '<tr><th>행성</th><th>별자리</th><th>삶의 영역</th><th>탄생 별(낙샤트라)</th></tr>'
-    : '<tr><th>행성</th><th>라시</th><th>도수</th><th>하우스</th><th>낙샤트라 · 파다</th><th>로드</th></tr>';
+  $('th').innerHTML = S0 ? '<tr><th>행성</th><th>별자리</th><th>힘</th><th>삶의 영역</th><th>탄생 별(낙샤트라)</th></tr>'
+    : '<tr><th>행성</th><th>라시</th><th>도수</th><th>품위</th><th>하우스</th><th>낙샤트라 · 파다</th><th>로드</th></tr>';
+  const DG_SIMPLE = { ex: '아주 강함', mt: '강함', own: '강함(제자리)', fr: '편안함', ne: '보통', en: '불편함', db: '약함' };
+  const dgCell = p => { const r = ch.rows[p], k = dignity(p, r.sign, r.deg, false); return k ? `<span class="dg dg-${k}" style="vertical-align:baseline;font-size:12px;margin:0">${S0 ? DG_SIMPLE[k] : DG_INFO[k][1]}</span>` : '<span class="area">–</span>'; };
   $('tb').innerHTML = ORDER.map(p => { const r = ch.rows[p];
-    if (S0) return `<tr><td>${PL_SIMPLE[p]}${r.retro ? '<span class="R">역행</span>' : ''}</td><td>${V.RASI_KO[r.sign].split('(')[0]}</td><td>${r.house}번째 <span class="area">${HOUSE_AREA[r.house - 1]}</span></td><td>${r.nak.name}</td></tr>`;
-    return `<tr><td>${V.PL_KO[p]}${r.retro ? '<span class="R">R</span>' : ''}</td><td>${V.RASI_KO[r.sign]}</td><td class="mono">${dms(r.deg)}</td><td class="mono">${r.house}</td><td>${r.nak.name} · ${r.nak.pada}</td><td>${LORD_KO[r.nak.lord]}</td></tr>`; }).join('');
+    if (S0) return `<tr><td>${PL_SIMPLE[p]}${r.retro ? '<span class="R">역행</span>' : ''}</td><td>${V.RASI_KO[r.sign].split('(')[0]}</td><td>${dgCell(p)}</td><td>${r.house}번째 <span class="area">${HOUSE_AREA[r.house - 1]}</span></td><td>${r.nak.name}</td></tr>`;
+    return `<tr><td>${V.PL_KO[p]}${r.retro ? '<span class="R">R</span>' : ''}</td><td>${V.RASI_KO[r.sign]}</td><td class="mono">${dms(r.deg)}</td><td>${dgCell(p)}</td><td class="mono">${r.house}</td><td>${r.nak.name} · ${r.nak.pada}</td><td>${LORD_KO[r.nak.lord]}</td></tr>`; }).join('');
   const now = new Date();
   const md = ch.dasha.list.find(x => x.start <= now && now < x.end);
   const ad = md && md.subs.find(x => x.start <= now && now < x.end);
@@ -1319,7 +1350,7 @@ function buildChartText(ch, meta) {
   L.push(`[베딕 차트] 라그나: ${V.RASI_KO[ch.lagnaSign]} ${dms(ch.rows.Asc.deg)}, 낙샤트라 ${ch.rows.Asc.nak.name} ${ch.rows.Asc.nak.pada}파다`);
   L.push('행성 (트로피컬 라시 / 홀사인 하우스 / 적도 낙샤트라·파다·로드):');
   for (const p of ORDER.slice(1)) { const r = ch.rows[p];
-    L.push(`- ${V.PL_KO[p]}${r.retro ? ' (역행)' : ''}: ${V.RASI_KO[r.sign]} ${dms(r.deg)}, ${r.house}하우스, ${r.nak.name} ${r.nak.pada}파다 (로드 ${LORD_KO[r.nak.lord]})`); }
+    L.push(`- ${V.PL_KO[p]}${r.retro ? ' (역행)' : ''}: ${V.RASI_KO[r.sign]} ${dms(r.deg)}${(k => k ? ` [${DG_INFO[k][1]}]` : '')(dignity(p, r.sign, r.deg, false))}, ${r.house}하우스, ${r.nak.name} ${r.nak.pada}파다 (로드 ${LORD_KO[r.nak.lord]})`); }
   const d9L = ch.rows.Asc.d9sign;
   L.push(`나밤샤(D9): 라그나 ${V.RASI_KO[d9L]}`);
   for (const p of ORDER.slice(1)) { const r = ch.rows[p];
