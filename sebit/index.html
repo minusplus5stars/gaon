@@ -140,6 +140,7 @@ td.mono { font-family: var(--f-mono); font-size: 12.5px; }
 .pl.dg-db { font-weight: 400; opacity: .45; } .pl.dg-db .dg, .dg.dg-db { color: var(--bad); }
 .dgleg { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); margin-top: 8px; }
 .dgleg b { font-weight: 700; } .dgleg .dg { vertical-align: baseline; font-size: 11px; margin: 0 2px 0 0; }
+.svx.del.arm { background: var(--bad); color: var(--surface); border-color: var(--bad); }
 .R { font-family: var(--f-mono); font-size: 10.5px; color: var(--brass); font-weight: 600; margin-left: 4px; }
 .sys { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12.5px; margin-top: 10px; color: var(--muted); }
 .sys span { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
@@ -379,7 +380,7 @@ details.cur summary b::after { content: "현재"; margin-left: 8px; font-size: 1
       <div class="svtop"><input id="svQ" type="search" placeholder="이름·메모로 찾기"><select id="svSort"><option value="recent">최근 순</option><option value="name">이름 순</option></select></div>
       <ul id="svList" class="svlist"></ul>
       <div class="svfoot">
-        <span>저장 목록은 <b>이 기기 브라우저에만</b> 보관돼요. 기기를 바꾸거나 기록을 지우기 전에 백업해 두세요.</span>
+        <span id="svWhere">저장 목록은 <b>이 기기 브라우저에만</b> 보관돼요. 기기를 바꾸거나 기록을 지우기 전에 백업해 두세요.</span>
         <span class="svact"><button type="button" id="svExport" class="svbtn ghost sm">백업 파일 받기</button><label class="svbtn ghost sm">불러오기<input type="file" id="svImport" accept=".json,application/json" hidden></label></span>
         <span class="svhint">불러오기는 가온 세빛 백업 파일과 StarApp의 contacts.json 둘 다 돼요.</span>
       </div>
@@ -1484,7 +1485,19 @@ else $('msg').textContent = '천문 계산 라이브러리를 불러오지 못�
 (function () {
   const KEY = 'gaon-sebit-people';
   const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
-  const store = list => { try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch (e) { return false; } };
+  // Claude 안에서 열면 예슬님 Claude 계정(이 페이지의 개인 저장 공간)에도 저장 — 기기·창이 바뀌어도 유지
+  let cloud = null, syncT = null, syncing = Promise.resolve();
+  const synced = new Map();
+  const store = list => { let ok = true; try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { ok = false; } if (cloud) { scheduleSync(); return true; } return ok; };
+  function scheduleSync() { clearTimeout(syncT); syncT = setTimeout(() => { syncing = syncing.then(doSync).catch(() => {}); }, 700); }
+  async function doSync() {
+    if (!cloud) return;
+    const cur = new Map(people.map(p => [p.id, JSON.stringify(p)]));
+    try {
+      for (const [id, j] of cur) if (synced.get(id) !== j) { await cloud.doc(id).set(JSON.parse(j)); synced.set(id, j); }
+      for (const id of [...synced.keys()]) if (!cur.has(id)) { await cloud.doc(id).delete(); synced.delete(id); }
+    } catch (e) { flash(e && e.code === 'quota_exceeded' ? '계정 저장 공간이 가득 찼어요. 안 쓰는 사람을 지워 주세요.' : '계정에 저장하지 못했어요. 잠시 뒤 다시 저장해 주세요.'); }
+  }
   let people = load(), curId = null;
   const esc2 = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -1509,7 +1522,7 @@ else $('msg').textContent = '천문 계산 라이브러리를 불러오지 못�
         <small>${esc2(p.date)} ${p.unk ? '시간 모름' : esc2(p.time)}${p.city != null && CITIES[p.city] ? ' · ' + CITIES[p.city][0] : ''}</small></div>
         <button type="button" class="svx open">열기</button><button type="button" class="svx memo" aria-expanded="false">메모${p.memo ? ' ●' : ''}</button><button type="button" class="svx del">삭제</button></div>
       ${p.memo ? `<div class="mm">${esc2(p.memo.split('\n')[0]).slice(0, 80)}</div>` : ''}
-      <textarea class="memo-t" hidden placeholder="상담 메모 (이 기기에만 저장돼요)">${esc2(p.memo || '')}</textarea></li>`).join('')
+      <textarea class="memo-t" hidden placeholder="${cloud ? '상담 메모' : '상담 메모 (이 기기에만 저장돼요)'}">${esc2(p.memo || '')}</textarea></li>`).join('')
       : `<li class="svempty" style="border:0">${people.length ? '찾는 사람이 없어요.' : '아직 저장한 사람이 없어요. 차트를 계산한 뒤 ☆ 이 사람 저장을 눌러 주세요.'}</li>`;
   }
   function openP(id) { const p = people.find(x => x.id === id); if (!p) return; fill(p); curId = id; p.used = Date.now(); store(people); render(); draw(); $('meta').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -1526,7 +1539,9 @@ else $('msg').textContent = '천문 계산 라이브러리를 불러오지 못�
     const li = e.target.closest('li[data-id]'); if (!li) return; const id = li.dataset.id, p = people.find(x => x.id === id);
     if (e.target.closest('.who') || e.target.closest('.open')) openP(id);
     else if (e.target.closest('.memo')) { const t = li.querySelector('.memo-t'); t.hidden = !t.hidden; e.target.setAttribute('aria-expanded', !t.hidden); if (!t.hidden) t.focus(); }
-    else if (e.target.closest('.del')) { if (confirm(`'${p.name}'을(를) 목록에서 지울까요? 메모도 함께 지워지고 되돌릴 수 없어요.`)) { people = people.filter(x => x.id !== id); store(people); if (curId === id) curId = null; draw(); } }
+    else if (e.target.closest('.del')) { const b = e.target.closest('.del');
+      if (!b.dataset.arm) { b.dataset.arm = '1'; b.textContent = '정말 삭제'; b.classList.add('arm'); flash(`'${p.name}'을(를) 지우려면 한 번 더 눌러 주세요. 메모도 함께 지워져요.`); clearTimeout(b._t); b._t = setTimeout(() => { delete b.dataset.arm; b.textContent = '삭제'; b.classList.remove('arm'); }, 4000); return; }
+      people = people.filter(x => x.id !== id); store(people); if (curId === id) curId = null; draw(); flash(`'${p.name}'을(를) 지웠어요.`); }
   });
   $('svList').addEventListener('keydown', e => { const w = e.target.closest('.who'); if (w && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openP(w.closest('li').dataset.id); } });
   $('svList').addEventListener('input', e => { if (!e.target.classList.contains('memo-t')) return; const p = people.find(x => x.id === e.target.closest('li').dataset.id); p.memo = e.target.value; store(people); });
@@ -1567,6 +1582,25 @@ else $('msg').textContent = '천문 계산 라이브러리를 불러오지 못�
     flash(`${add}명을 불러왔어요${skip ? `, 이미 있는 ${skip}명은 건너뛰었어요` : ''}${note}.`);
   });
   count();
+  (async () => {
+    try {
+      if (!window.claude || !window.claude.use) return;
+      const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      if (!db || !user) return;
+      const id = await user.id(); if (!id) return;
+      const col = db.doc('data/users/' + id + '/sebit').collection('people');
+      const slow = setTimeout(() => flash('계정의 저장 목록을 불러오는 중이에요…'), 4000);
+      const snap = await col.get(); clearTimeout(slow);
+      const remote = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+      remote.forEach(p => synced.set(p.id, JSON.stringify(p)));
+      const extra = people.filter(p => p.id && !remote.some(q => q.id === p.id || same(q, p)));
+      people = [...remote, ...extra]; cloud = col;
+      try { localStorage.setItem(KEY, JSON.stringify(people)); } catch (e) {}
+      $('svWhere').innerHTML = '저장 목록은 <b>내 Claude 계정</b>에 보관돼요. 휴대폰·컴퓨터 어디서 이 페이지를 열어도 같은 목록이 보여요.';
+      document.querySelectorAll('.memo-t').forEach(t => t.placeholder = '상담 메모');
+      count(); draw(); if (extra.length) { scheduleSync(); flash(`이 기기에 있던 ${extra.length}명을 계정에 올렸어요.`); }
+    } catch (e) { flash('계정 저장 공간에 연결하지 못했어요. 이번엔 이 기기에만 저장돼요.'); }
+  })();
 })();
 </script>
 
