@@ -141,6 +141,7 @@ td.mono { font-family: var(--f-mono); font-size: 12.5px; }
 .dgleg { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); margin-top: 8px; }
 .dgleg b { font-weight: 700; } .dgleg .dg { vertical-align: baseline; font-size: 11px; margin: 0 2px 0 0; }
 .svx.del.arm { background: var(--bad); color: var(--surface); border-color: var(--bad); }
+.jk { font-family: var(--f-mono); font-size: 9.5px; font-weight: 700; color: var(--surface); background: var(--brass); border-radius: 3px; padding: 0 3px; margin-left: 3px; vertical-align: 1px; letter-spacing: 0; }
 .R { font-family: var(--f-mono); font-size: 10.5px; color: var(--brass); font-weight: 600; margin-left: 4px; }
 .sys { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12.5px; margin-top: 10px; color: var(--muted); }
 .sys span { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
@@ -415,6 +416,10 @@ details.cur summary b::after { content: "현재"; margin-left: 8px; font-size: 1
           <div class="si" id="d9" aria-label="남인도식 나밤샤 차트"></div>
         </div>
         <div class="d9info" id="d9info"></div>
+      </div>
+      <div>
+        <h2 id="jkH">자이미니 차라 카라카</h2>
+        <div class="tablebox" id="jk"></div>
       </div>
       <div>
         <h2 id="dashaH">빔쇼타리 다샤</h2>
@@ -891,6 +896,19 @@ function dignity(p, sign, deg, d9) {
   if (L === p) return 'own';
   return DG_FR[p].includes(L) ? 'fr' : DG_EN[p].includes(L) ? 'en' : 'ne';
 }
+// 자이미니 차라 카라카 (7카라카: 태양~토성을 별자리 안 도수 큰 순서로)
+const JK = [
+  ['AK', '아트마카라카', '영혼의 지표', '차트의 왕. 영혼의 본질, 이번 생의 궁극적 과제와 자아. AK가 놓인 별자리·하우스와 나밤샤 위치(카라캄샤)가 인생의 방향을 정함.', '나 자신·영혼'],
+  ['AmK', '아마티아카라카', '재상·직업의 지표', '왕을 보좌하는 재상. 직업, 커리어, 사회적 성취, 조언자. AK와 AmK의 결합(자이미니 라자요가)은 사회적 성공의 핵심 열쇠.', '일·직업'],
+  ['BK', '브라트루카라카', '형제·구루의 지표', '형제자매, 동료, 멘토(스승), 그리고 목표를 향해 밀고 나가는 용기와 실행력.', '형제·스승'],
+  ['MK', '마트루카라카', '어머니·행복의 지표', '어머니, 양육자, 마음의 평화(내면의 행복), 부동산, 차량, 기초 교육 환경.', '어머니·마음의 평화'],
+  ['PK', '푸트라카라카', '자녀·창조성의 지표', '자녀, 제자, 지적 창조물, 예술적 표현력, 투자, 지혜와 미래 비전.', '자녀·창조성'],
+  ['GK', '그나티카라카', '친척·장애물의 지표', '경쟁자, 질병, 소송, 부채, 갈등, 그리고 장애물을 돌파하고 극복하는 힘.', '경쟁·장애물'],
+  ['DK', '다라카라카', '배우자의 지표', '배우자, 연인, 비즈니스 파트너의 성향과 인연의 형태. 7하우스 로드와 함께 결혼·파트너십을 보는 핵심 지표.', '배우자·파트너'],
+];
+const JK_PL = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'];
+function charaKarakas(ch) { // {planet: index}
+  const o = {}; JK_PL.slice().sort((a, b) => ch.rows[b].deg - ch.rows[a].deg).forEach((p, i) => { o[p] = i; }); return o; }
 const dgTag = (k, full) => k ? `<span class="dg dg-${k}" title="${DG_INFO[k][1]}">${full ? DG_INFO[k][1] : DG_INFO[k][0]}</span>` : '';
 const SIGN_SHORT = ['양', '황소', '쌍둥이', '게', '사자', '처녀', '천칭', '전갈', '사수', '염소', '물병', '물고기'];
 const SIGN_GLYPH = ['♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓'].map(g => g + '︎');
@@ -963,7 +981,8 @@ function drawSI(box, signOf, degOf, lagnaSign, centerHTML, ch) {
     const hn = ((s - lagnaSign + 12) % 12) + 1;
     el.innerHTML = `<span class="hn" title="${hn}하우스" aria-label="${hn}하우스">${hn}</span><span class="sn" title="${SIGN_SHORT[s]}자리" aria-label="${SIGN_SHORT[s]}자리">${SIGN_GLYPH[s]}</span>` + (bySign[s] || []).map(p => {
       const k = dignity(p, s, degOf(p), box.id === 'd9');
-      return `<span class="pl${k ? ' dg-' + k : ''}"${k ? ` title="${ABBR[p]} ${DG_INFO[k][1]}"` : ''}>${ABBR[p]}${dgTag(k)}${ch.rows[p].retro ? '<span class="R">R</span>' : ''} <small>${Math.floor(degOf(p))}°</small></span>`; }).join('');
+      const jk = box.id === 'si' && ch._jk && p in ch._jk ? `<span class="jk" title="${JK[ch._jk[p]][1]}">${JK[ch._jk[p]][0]}</span>` : '';
+      return `<span class="pl${k ? ' dg-' + k : ''}"${k ? ` title="${ABBR[p]} ${DG_INFO[k][1]}"` : ''}>${ABBR[p]}${dgTag(k)}${ch.rows[p].retro ? '<span class="R">R</span>' : ''}${jk} <small>${Math.floor(degOf(p))}°</small></span>`; }).join('');
     box.appendChild(el);
   }
   const ctr = document.createElement('div'); ctr.className = 'center'; ctr.innerHTML = centerHTML; box.appendChild(ctr);
@@ -1023,6 +1042,7 @@ function render() {
 
 function renderVedic(ch, name) {
   const S0 = mode === 'simple';
+  ch._jk = charaKarakas(ch);
   drawSI($('si'), p => ch.rows[p].sign, p => ch.rows[p].deg, ch.lagnaSign,
     `<div class="nm">${esc(name)}</div><span>라그나 ${V.RASI_KO[ch.lagnaSign].split('(')[0]}</span><span>달 낙샤트라 ${ch.rows.Moon.nak.name}</span>`, ch);
   const d9Lagna = ch.rows.Asc.d9sign;
@@ -1043,6 +1063,18 @@ function renderVedic(ch, name) {
   $('tb').innerHTML = ORDER.map(p => { const r = ch.rows[p];
     if (S0) return `<tr><td>${PL_SIMPLE[p]}${r.retro ? '<span class="R">역행</span>' : ''}</td><td>${V.RASI_KO[r.sign].split('(')[0]}</td><td>${dgCell(p)}</td><td>${r.house}번째 <span class="area">${HOUSE_AREA[r.house - 1]}</span></td><td>${r.nak.name}</td></tr>`;
     return `<tr><td>${V.PL_KO[p]}${r.retro ? '<span class="R">R</span>' : ''}</td><td>${V.RASI_KO[r.sign]}</td><td class="mono">${dms(r.deg)}</td><td>${dgCell(p)}</td><td class="mono">${r.house}</td><td>${r.nak.name} · ${r.nak.pada}</td><td>${LORD_KO[r.nak.lord]}</td></tr>`; }).join('');
+  { const inv = []; Object.entries(ch._jk).forEach(([p, i]) => { inv[i] = p; });
+    const ak = inv[0], kar = ch.rows[ak].d9sign, d9L = ch.rows.Asc.d9sign;
+    $('jkH').textContent = S0 ? '내 차트의 일곱 역할 (자이미니 카라카)' : '자이미니 차라 카라카 (7카라카)';
+    $('jk').innerHTML = S0
+      ? `<table><thead><tr><th>역할</th><th>맡은 행성</th><th>자리</th></tr></thead><tbody>` +
+        inv.map((p, i) => { const r = ch.rows[p]; return `<tr><td><b>${JK[i][4]}</b> <span class="area">${JK[i][0]}</span></td><td>${PL_SIMPLE[p]}</td><td>${V.RASI_KO[r.sign].split('(')[0]} · ${r.house}번째 <span class="area">${HOUSE_AREA[r.house - 1]}</span></td></tr>`; }).join('') +
+        `</tbody></table><p class="area" style="padding:8px 10px 10px;margin:0;white-space:normal">별자리 안 도수가 가장 높은 행성이 영혼의 행성(AK)이 되고, 낮아지는 순서로 일·형제·어머니·자녀·경쟁·배우자의 역할을 맡아요. 영혼의 행성 ${PL_SIMPLE[ak]}은 나밤샤에서 ${V.RASI_KO[kar].split('(')[0]}에 있어요(카라캄샤).</p>`
+      : `<table><thead><tr><th>카라카</th><th>행성</th><th>별자리 안 도수</th><th>라시 · 하우스</th><th>D9 라시 · D9 하우스</th></tr></thead><tbody>` +
+        inv.map((p, i) => { const r = ch.rows[p]; return `<tr title="${JK[i][3]}"><td><span class="jk" style="vertical-align:baseline">${JK[i][0]}</span> ${JK[i][1]} <span class="area">${JK[i][2]}</span></td><td>${V.PL_KO[p]}${r.retro ? '<span class="R">R</span>' : ''}</td><td class="mono">${dms(r.deg)}</td><td>${V.RASI_KO[r.sign].split('(')[0]} · ${r.house}</td><td>${V.RASI_KO[r.d9sign].split('(')[0]} · ${((r.d9sign - d9L + 12) % 12) + 1}</td></tr>`; }).join('') +
+        `</tbody></table><p class="area" style="padding:8px 10px 10px;margin:0;white-space:normal">7카라카 체계(태양~토성, 라후 제외). 별자리 안 도수가 큰 순서. <b>카라캄샤</b>(AK의 D9 라시): ${V.RASI_KO[kar]} · 출생 차트 ${((kar - ch.lagnaSign + 12) % 12) + 1}하우스. ` +
+        (ch.rows[ak].sign === ch.rows[inv[1]].sign ? `AK ${V.PL_KO[ak]}와 AmK ${V.PL_KO[inv[1]]}가 같은 라시에 있어요(자이미니 라자요가). ` : '') + `행에 마우스를 올리면 카라카 뜻이 보여요.</p>`;
+  }
   const now = new Date();
   const md = ch.dasha.list.find(x => x.start <= now && now < x.end);
   const ad = md && md.subs.find(x => x.start <= now && now < x.end);
@@ -1352,6 +1384,9 @@ function buildChartText(ch, meta) {
   L.push('행성 (트로피컬 라시 / 홀사인 하우스 / 적도 낙샤트라·파다·로드):');
   for (const p of ORDER.slice(1)) { const r = ch.rows[p];
     L.push(`- ${V.PL_KO[p]}${r.retro ? ' (역행)' : ''}: ${V.RASI_KO[r.sign]} ${dms(r.deg)}${(k => k ? ` [${DG_INFO[k][1]}]` : '')(dignity(p, r.sign, r.deg, false))}, ${r.house}하우스, ${r.nak.name} ${r.nak.pada}파다 (로드 ${LORD_KO[r.nak.lord]})`); }
+  { const jk = charaKarakas(ch), inv = []; Object.entries(jk).forEach(([p, i]) => { inv[i] = p; });
+    L.push('자이미니 차라 카라카 (7카라카, 별자리 안 도수 큰 순서): ' + inv.map((p, i) => `${JK[i][0]}(${JK[i][1]}, ${JK[i][2]})=${V.PL_KO[p]}`).join(', '));
+    L.push(`카라캄샤(AK의 D9 라시): ${V.RASI_KO[ch.rows[inv[0]].d9sign]}`); }
   const d9L = ch.rows.Asc.d9sign;
   L.push(`나밤샤(D9): 라그나 ${V.RASI_KO[d9L]}`);
   for (const p of ORDER.slice(1)) { const r = ch.rows[p];
