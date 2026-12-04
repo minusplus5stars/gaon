@@ -1345,6 +1345,7 @@ const DEFAULT_RULES = `너는 '가온'이라는 이름으로 상담하는 리더
 - 아래 데이터에 있는 값만 근거로 삼는다. 데이터에 없는 배치, 신살, 격국, 요가를 지어내지 않는다. 필요한 값이 없으면 없다고 말한다.
 - 질문에 맞는 체계를 고르고, 여러 체계를 쓸 때는 각 체계가 무엇을 근거로 무엇을 말하는지 구분해서 보여 준다. 세 체계가 같은 방향을 가리키는 부분은 확신을 높여 말하고, 엇갈리는 부분은 엇갈린다고 솔직히 말한다.
 - 시기 비교는 베딕 다샤, 사주 대운·세운, 자미두수 대한·유년을 나란히 놓고 겹치는 주제를 찾는다.
+- 태어난 해부터 10년 뒤까지의 [해마다 흐름표]가 있다. 지난 해를 물어도 "자료가 없다"고 하지 말고 그 해 줄을 읽어 답한다. 과거 사건은 상담자의 기억과 맞춰 보도록 질문한다.
 
 [베딕]
 - 에른스트 빌헬름 방식: 라시와 하우스는 트로피컬 홀사인, 낙샤트라와 빔쇼타리 다샤는 드루바 적도 낙샤트라 기준.
@@ -1440,12 +1441,50 @@ const ERR = { not_granted: 'AI 리딩 사용이 허용되지 않았어요. 이 �
   rate_limited: '요청이 많아 잠시 쉬어야 해요. 조금 뒤에 다시 물어보세요.', session_expired: '다시 로그인한 뒤 물어보세요.', refused: '이 질문에는 답할 수 없어요. 다르게 물어봐 주세요.',
   prompt_too_large: '대화가 너무 길어졌어요. 차트를 다시 계산하면 새 대화로 시작해요.' };
 
+// 태어난 해부터 10년 뒤까지 해마다: 사주 세운·대운 / 자미 유년·대한 / 베딕 다샤·목성·토성
+let yearCache = { key: '', text: '' };
+function yearTable(useV, useS, useZ) {
+  if (!S) return '';
+  const key = [S.birthUTC, natal && natal.lat, useV, useS, useZ, !!window.UNK].join('|');
+  if (yearCache.key === key) return yearCache.text;
+  const by = new Date(S.birthUTC).getUTCFullYear(), endY = new Date().getFullYear() + 10;
+  const P = S.sj && S.sj.pillars, ds = P && P.day.s;
+  const L = [`[해마다 흐름표 ${by}–${endY}] 각 해 7월 1일 기준. 지난 해와 앞으로의 해 모두 이 표로 답한다.`];
+  L.push('형식: 연도(세는 나이) | ' + [useS && P ? '사주 세운(천간십성/지지십성)·원국과 충합·대운' : '', useZ && S.zw ? '자미 유년명궁·유년사화·대한' : '', useV && S.ch && !window.UNK ? '베딕 마하-안타르 다샤·목성·토성(라그나 기준 하우스)' : ''].filter(Boolean).join(' | '));
+  const nb = P ? ['year', 'month', 'day', 'hour'].filter(k => P[k]).map(k => [PILLAR_KO[k][0], P[k].b]) : [];
+  const where = st => { const q = S.zw && S.zw.palaces.find(x => x.stars.some(t => t.name === st)); return q ? q.name.replace('궁', '') : '-'; };
+  for (let Y = by; Y <= endY; Y++) {
+    const mid = new Date(Y, 6, 1), cols = [`${Y}(${Y - by + 1}세)`];
+    if (useS && P) {
+      const yp = E.yearPillar(Y), hb = E.HIDDEN[yp.b];
+      const rel = nb.map(([n, b]) => (b + 6) % 12 === yp.b ? `${n}지충` : [[0,1],[2,11],[3,10],[4,9],[5,8],[6,7]].some(([a, c]) => (a === b && c === yp.b) || (c === b && a === yp.b)) ? `${n}지합` : '').filter(Boolean).join(',');
+      const dae = S.sj.dae.find(x => x.ds <= mid && mid < x.de);
+      cols.push(`${gzHan(yp)}(${E.tenGod(ds, yp.s)}/${E.tenGod(ds, hb[hb.length - 1])})${rel ? ' ' + rel : ''} 대운${dae ? gzHan(dae) : '-'}`);
+    }
+    if (useZ && S.zw && S.lunar) {
+      const age = Y - S.lunar.year + 1, b = E.mod(Y - 4, 12), st = E.mod(Y - 4, 10);
+      const dx = S.zw.palaces.find(q => age >= q.daxian[0] && age <= q.daxian[1]);
+      cols.push(`유년명궁 ${S.zw.palaces[b].name.replace('궁', '')} · 사화 ${E.SIHUA[st].map((x, k) => `${E.STAR_KO[x]}${E.HUA[k][1]}(${where(x)})`).join(' ')} · 대한 ${dx ? dx.name.replace('궁', '') : '-'}`);
+    }
+    if (useV && S.ch && !window.UNK) {
+      const md = S.ch.dasha.list.find(x => x.start <= mid && mid < x.end), ad = md && md.subs.find(x => x.start <= mid && mid < x.end);
+      let tr = '';
+      try { const t = V.chart(mid, natal.lat, natal.lon).rows; tr = ['Jupiter', 'Saturn'].map(q => `${LORD_KO[q]} ${SIGN_SHORT[t[q].sign]}(${((t[q].sign - natal.lagnaSign + 12) % 12) + 1})`).join(' '); } catch (e) {}
+      cols.push(`${md ? LORD_KO[md.lord] + '-' + (ad ? LORD_KO[ad.lord] : '') : '-'} · ${tr}`);
+    }
+    L.push(cols.join(' | '));
+  }
+  if (useV && S.ch && !window.UNK) L.push('베딕 안타르다샤 전체: ' + S.ch.dasha.list.map(m => `${LORD_KO[m.lord]}[` + m.subs.map(x => `${LORD_KO[x.lord]} ${ymd(x.start).slice(0, 7)}`).join(', ') + ']').join(' '));
+  yearCache = { key, text: L.join('\n') };
+  return yearCache.text;
+}
 function contextText() {
   const parts = [], used = [];
   if ($('useV').checked) { parts.push(texts.V); used.push('베딕'); }
   else parts.push(texts.V.split('\n')[0]);
   if ($('useS').checked) { parts.push(texts.S); used.push('사주'); }
   if ($('useZ').checked && texts.Z) { let z = texts.Z; try { if (S && S.zw && S.lunar) z = ziweiText(S.zw, S.lunar); } catch (e) {} parts.push(z); used.push('자미두수'); }
+  try { const yt = yearTable($('useV').checked, $('useS').checked, $('useZ').checked && !!texts.Z); if (yt) parts.push(yt); } catch (e) {}
   parts.push(`오늘 날짜: ${ymd(new Date())}`, `[이번 질문에 쓸 체계] ${used.join(', ') || '없음'} — 이 체계로만 답한다.`);
   return parts.join('\n\n');
 }
